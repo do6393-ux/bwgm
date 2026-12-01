@@ -1,7 +1,7 @@
 {
   "name": "bwgm-classroom",
   "productName": "부원 교실 화면",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "부원여중 포털의 교실 화면을 교실 컴퓨터에 띄우고, 선생님 메시지가 오면 화면을 다시 올리는 프로그램",
   "author": "부원여자중학교",
   "private": true,

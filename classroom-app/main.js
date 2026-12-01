@@ -11,6 +11,11 @@ const RETRY_MS = 30 * 1000; // 인터넷이 안 되면 이만큼 뒤 다시 연�
 const TOP_HOLD_MS = 1500; // 올릴 때만 잠깐 맨 위에 고정 (그 뒤에는 다른 선생님이 자기 창을 다시 고를 수 있다)
 const SCREEN_ID = /^[A-Za-z0-9]{20,40}$/; // 포털 src/lib/classroomChat.js 의 isScreenId 와 같은 모양
 
+// 그래픽 카드로 글자를 그리지 않는다. 2026-11-26 1학년 7반 교실 컴퓨터에서 확대한 교실 화면 안의 글자가
+// 대부분 안 보였고(큰 글자·숫자만 보임), --disable-gpu-rasterization 으로 켜니 잘 보였다.
+// 화면 합치기와 학교 3D 지도(WebGL)는 그대로 그래픽 카드를 쓴다. app 이 준비되기 전에 넣어야 한다.
+app.commandLine.appendSwitch("disable-gpu-rasterization");
+
 let win = null;
 let setupWin = null;
 let tray = null;
