@@ -14,6 +14,8 @@ import {
   isCellChanged,
   parseMatrixData,
 } from "@/lib/timetable";
+import { pickWeekSchedule } from "@/lib/todayBrief";
+import { dateKey } from "@/lib/workCalendar";
 
 const DAYS = ["월", "화", "수", "목", "금"];
 
@@ -105,29 +107,37 @@ export default function TabOffice({ currentUser, canWork = false, onOpenTab }) {
 
   // ── 컴시간 실시간 시간표 (GitHub Actions 동기화가 timetable_schedules 에 기록) ──
   // 요청한 조건(scheduleKey)과 결과의 key 가 다르면 아직 받아오는 중이다.
-  const scheduleKey = `${teacherName}|${teacherCode}|${grade}-${classNum}|${isNextWeek ? "next" : "this"}`;
-  const [scheduleResult, setScheduleResult] = useState({ key: null, teacher: null, cls: null, failed: false });
+  // 동기화 문서 "this"/"next" 를 둘 다 읽고, 기록된 날(updatedAt)로 이번 주·다음 주 것을 고른다.
+  // (동기화가 늦게 도는 월요일 아침에는 "this" 문서가 아직 지난주 시간표다)
+  const scheduleKey = `${teacherName}|${teacherCode}|${grade}-${classNum}`;
+  const [scheduleResult, setScheduleResult] = useState({ key: null, weeks: null, failed: false });
   const isSyncingSchedule = scheduleResult.key !== scheduleKey;
-  const teacherSchedule = scheduleResult.teacher;
-  const classSchedule = scheduleResult.cls;
+  const pickedWeek = scheduleResult.weeks?.[isNextWeek ? "next" : "this"];
+  const teacherSchedule = pickedWeek?.teacher || null;
+  const classSchedule = pickedWeek?.cls || null;
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const weekKey = isNextWeek ? "next" : "this";
+      const classKey = `${grade}-${classNum}`;
       // failed: 문서가 없는 것과 읽기 자체가 실패한 것을 구분한다
-      const [t, c] = await Promise.all([
-        fetchTeacherSchedule(weekKey, teacherName, teacherCode),
-        fetchClassSchedule(weekKey, `${grade}-${classNum}`),
+      const [tThis, tNext, cThis, cNext] = await Promise.all([
+        fetchTeacherSchedule("this", teacherName, teacherCode),
+        fetchTeacherSchedule("next", teacherName, teacherCode),
+        fetchClassSchedule("this", classKey),
+        fetchClassSchedule("next", classKey),
       ]);
-      const tSched = t.schedule;
-      const cSched = c.schedule;
-      const failed = t.failed || c.failed;
+      const today = dateKey(new Date());
+      const weekOf = (viewNext) => ({
+        teacher: pickWeekSchedule(viewNext, today, tThis, tNext).schedule,
+        cls: pickWeekSchedule(viewNext, today, cThis, cNext).schedule,
+      });
+      const failed = tThis.failed || tNext.failed || cThis.failed || cNext.failed;
 
-      if (!cancelled) setScheduleResult({ key: scheduleKey, teacher: tSched, cls: cSched, failed });
+      if (!cancelled) setScheduleResult({ key: scheduleKey, weeks: { this: weekOf(false), next: weekOf(true) }, failed });
     })();
     return () => { cancelled = true; };
-  }, [scheduleKey, teacherName, teacherCode, grade, classNum, isNextWeek]);
+  }, [scheduleKey, teacherName, teacherCode, grade, classNum]);
 
   // "데이터 연동 상태" 표시: 항상 "정상"이 아니라 실제로 받은 결과를 보여준다
   const scheduleStatus = isSyncingSchedule

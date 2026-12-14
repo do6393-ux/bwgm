@@ -85,6 +85,24 @@ export function pickDaySchedule(day, thisWeek, nextWeek) {
   return { schedule: picked?.schedule || null, status };
 }
 
+/**
+ * 교무실 주간 시간표: "이번 주" / "다음 주" 단추로 고른 주의 문서를 updatedAt 으로 고른다.
+ * 동기화가 늦게 도는 월요일에는 "this" 문서가 아직 지난주 것이라, 지난주에 받은 "next" 문서가 이번 주다.
+ * 그 주 문서가 없으면(다음 주를 아직 못 받음, 동기화 멈춤) schedule 은 null.
+ * 반환 { schedule | null, failed }
+ */
+export function pickWeekSchedule(viewNextWeek, today, thisWeek, nextWeek) {
+  const target = addDays(mondayOf(today), viewNextWeek ? 7 : 0);
+  const weekKey = pickWeekKey(
+    target,
+    !viewNextWeek,
+    thisWeek.schedule ? thisWeek.updatedAt : null,
+    nextWeek.schedule ? nextWeek.updatedAt : null
+  );
+  const picked = weekKey === "this" ? thisWeek : weekKey === "next" ? nextWeek : null;
+  return { schedule: picked?.schedule || null, failed: !!(thisWeek.failed || nextWeek.failed) };
+}
+
 /** 교사 시간표 칸 글자 "205정보" → { classLabel: "2-5", subject: "정보" } */
 export function parseTeacherCell(text) {
   const clean = String(text || "").trim();

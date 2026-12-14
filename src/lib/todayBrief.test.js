@@ -6,6 +6,7 @@ import {
   parseTeacherCell,
   periodState,
   pickWeekKey,
+  pickWeekSchedule,
   targetSchoolDay,
   upcomingHomework,
   withIra,
@@ -110,6 +111,37 @@ describe("pickWeekKey", () => {
   it("기록 시각을 모르면 평일 this, 주말 next", () => {
     expect(pickWeekKey("2026-11-12", true, null, null)).toBe("this");
     expect(pickWeekKey("2026-11-16", false, null, null)).toBe("next");
+  });
+});
+
+describe("pickWeekSchedule (교무실 주간 시간표)", () => {
+  // 2026-12-11(금) 20:59 에 마지막 동기화, 오늘은 2026-12-14(월) 아침 (동기화 전)
+  const friEve = at("2026-12-11", 20, 59).getTime();
+  const monEve = at("2026-12-14", 19, 0).getTime();
+  const lastWeek = { schedule: { "0_3": { text: "지난주" } }, updatedAt: friEve, failed: false };
+  const thisWeekFromFri = { schedule: { "0_0": { text: "이번주" } }, updatedAt: friEve, failed: false };
+
+  it("월요일 동기화 전 '이번 주'는 금요일에 받은 next 문서", () => {
+    expect(pickWeekSchedule(false, "2026-12-14", lastWeek, thisWeekFromFri).schedule).toBe(thisWeekFromFri.schedule);
+  });
+  it("월요일 동기화 전 '다음 주'는 아직 없음", () => {
+    expect(pickWeekSchedule(true, "2026-12-14", lastWeek, thisWeekFromFri).schedule).toBeNull();
+  });
+  it("월요일 동기화 뒤에는 this·next 그대로", () => {
+    const t = { schedule: { a: 1 }, updatedAt: monEve, failed: false };
+    const n = { schedule: { b: 2 }, updatedAt: monEve, failed: false };
+    expect(pickWeekSchedule(false, "2026-12-14", t, n).schedule).toBe(t.schedule);
+    expect(pickWeekSchedule(true, "2026-12-14", t, n).schedule).toBe(n.schedule);
+  });
+  it("주말에는 금요일 문서의 this 가 이번 주(지난 월~금), next 가 다음 주", () => {
+    const t = { schedule: { a: 1 }, updatedAt: friEve, failed: false };
+    const n = { schedule: { b: 2 }, updatedAt: friEve, failed: false };
+    expect(pickWeekSchedule(false, "2026-12-13", t, n).schedule).toBe(t.schedule);
+    expect(pickWeekSchedule(true, "2026-12-12", t, n).schedule).toBe(n.schedule);
+  });
+  it("읽기 실패는 failed 로 알린다", () => {
+    const bad = { schedule: null, updatedAt: null, failed: true };
+    expect(pickWeekSchedule(false, "2026-12-14", bad, bad)).toEqual({ schedule: null, failed: true });
   });
 });
 
